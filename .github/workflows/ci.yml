@@ -285,7 +285,7 @@ jobs:
       - name: e2e tests (coraine from its image)
         run: |
           docker pull -q "$CORAINE_IMAGE"
-          if [ "${{ matrix.suite }}" = core ]; then select="--skip-tags ivm"; else select="--match e2e_ivm_${{ matrix.suite }}"; fi
+          if [ "${{ matrix.suite }}" = core ]; then select="--skip-tags ivm"; else select="--match ivm_${{ matrix.suite }}"; fi
           if [ "${{ matrix.valgrind }}" = true ]; then vt=--vt; else vt=""; fi
           cd concord
           corTest --dryrun $select | tee /tmp/selection

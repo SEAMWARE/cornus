@@ -88,7 +88,7 @@ SELECT "entityId", "value" FROM concord_now WHERE "attr" = 'temperature' AND "va
 What RisingWave keeps: `concord_changes` keeps every change (the history, without duplicates); `concord_now` a row
 per attribute instance. Both are kept in RisingWave's own storage and grow with what concord writes.
 
-[`test/e2e-ivm.sh`](testing.md) runs the file as it is here: entities created, updated and deleted, an attribute
+[The IVM tests](testing.md) run the file as it is here: entities created, updated and deleted, an attribute
 instance with a datasetId, a gap filled whose records arrive after a newer change, a record put on the topic twice -
 and `concord_now` must equal the broker's entities after each.
 
@@ -122,7 +122,7 @@ What Materialize keeps: each materialized view in its storage, `concord_changes`
 `concord_now` a row per attribute instance. A view read often, with a low latency, gets an index too (`CREATE INDEX
 ON concord_now ("entityId")`): the index is kept in memory.
 
-[`test/e2e-ivm.sh`](testing.md) runs it as RisingWave's.
+[Its IVM test](testing.md) runs it as RisingWave's.
 
 ## Feldera
 
@@ -155,7 +155,7 @@ What reads the views: an ad-hoc query (`/query`, as above; it runs in another SQ
 materialized views - plain SQL, without Feldera's own functions), or an output connector that writes a view's changes
 out (Kafka, a database, a lake). What Feldera keeps: `concord_records` and each materialized view in its storage.
 
-[`test/e2e-ivm.sh`](testing.md) runs it as RisingWave's, with the test's topic in the connector.
+[Its IVM test](testing.md) runs it as RisingWave's, with the test's topic in the connector.
 
 ## Flink SQL
 
@@ -202,5 +202,5 @@ What Flink keeps: each view's state (the changes once, by key; the newest change
 aggregates), in its state backend; checkpoints every 10 s (`execution.checkpointing.interval`). No watermark: a
 change that arrives late is counted.
 
-[`test/e2e-ivm.sh`](testing.md) runs it as the others, with the test's topic and database, and a table of its own
+[Its IVM test](testing.md) runs it as the others, with the test's topic and database, and a table of its own
 written by the same job: the key of each record the job read (Flink keeps no `concord_records`). What [a view does](#what-a-view-does-with-them) holds for each.

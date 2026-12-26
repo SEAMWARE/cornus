@@ -7,7 +7,6 @@ throwaway [coraine](https://coraine.readthedocs.io) with its in-memory store, fr
     make test                         # all of them: corTest, on the PATH (SEAMWARE-cor/corTest)
     make valgrind                     # all of them, concord under valgrind: corTest --vt
     corTest test/funcTests/cases/keys.test   # one
-    test/e2e-ivm.sh <dir> feldera     # the IVM script, its files in <dir>
 
 The suite runs beside others - coraine's, the ETSI suite - on the same machine: its own ports (the broker 2036,
 concord 18668 and up, Orion 21036) and its own files (`/tmp/concordTest`; corTest's follow file
@@ -16,15 +15,13 @@ concord 18668 and up, Orion 21036) and its own files (`/tmp/concordTest`; corTes
 `COR_TEST_NO_REAP=on` all the same, as a corTest from before that killed what coraine's suite runs, whoever started
 it. A test stops what an earlier, killed run of its own left (its pid files under `/tmp/concordTest`).
 
-[corTest](https://github.com/SEAMWARE-cor/corTest) runs the tests of `test/funcTests/cases`, of two kinds:
-
-- **a test**, `<name>.test`: it starts the broker and its concords (`--INIT--`), makes its requests and prints what
-  they gave - status codes, the records concord wrote, member by member (`--RUN--`) - and corTest compares that to
-  `--EXPECT--` (the broker's times and the keys made of them as `REGEX()`); a failure shows the difference. The verbs
-  are in `test/funcTests/corTestFunctions.sh`; a concord's files are in `/tmp/concordTest/<name>/`.
-- **a script**, `e2e_<script>.test` (being converted to tests): its output is the script's failed checks, if any, and
-  its exit code; the script's whole output is in `/tmp/concordTest/<script>.log`, its files in
-  `/tmp/concordTest/<script>/`.
+[corTest](https://github.com/SEAMWARE-cor/corTest) runs the tests of `test/funcTests/cases`, `<name>.test` each: a test
+starts the broker and its concords (`--INIT--`), makes its requests and prints what they gave - status codes, the
+records concord wrote, what it found checking them (`--RUN--`) - and corTest compares that to `--EXPECT--` (the
+broker's times and the keys made of them as `REGEX()`); a failure shows the difference. The verbs are in
+`test/funcTests/corTestFunctions.sh`; a concord's files are in `/tmp/concordTest/<name>/`. Tests that run the same
+steps against several brokers or engines share them: `test/funcTests/v2Steps.sh` (coraine, Orion), `ivmSteps.sh` with
+`ivmFunctions.sh` (the four IVM engines), `guaranteesHelpers.sh`.
 
 **Under valgrind** (`corTest --vt`), every concord a test starts runs in valgrind (`test/concordRun`), and is stopped
 with SIGTERM: a definite or indirect leak, or a memory error (an invalid read or write, an uninitialised value, a
@@ -49,7 +46,7 @@ image the broker is a container that docker starts first, which on a busy CI run
 | `v2_fill.test` | an NGSIv2 and an NGSI-LD gap filled from coraine's history (`--troe corDB --apiPlugins ngsiv2`), two concords, each with an NGSI-LD and an NGSIv2 selection of the same entities: one running all along, one stopped during the changes. Each change of the gap - an attribute of each NGSIv2 kind, with metadata; updates; attribute deletions; entities in four service paths, one created before the gap; an entity moved to another Scope, updated and deleted; an entity deleted; an entity and an attribute instance expired (`expiresAt`), read after it: a deletion each, once an API; `expiresAt` and `entityExpiresAt` on the NGSI-LD records - filled as a record equal to the running one's, NGSIv2's and NGSI-LD's (the Scope of the time on each); no record more; the change that closed the gap written once; a second gap with one change an attribute (which only the NGSIv2 selection's own fill finds new) |
 | `parquet.test` | the parquet sink beside jsonl: the same keys; each value in its typed column; several Relationship targets; the Scope; the day partition; parquet down while jsonl goes on, then the same rows, none twice; timestamps with time zone, the same instants as jsonl's; a stop between a batch's file and its cursor - the batch written again into the same file; a cursor that cannot be saved - no batch written until it is, so a restart writes only that one again |
 | `kafka.test` | the kafka sink: messages keyed by entity; Kafka stopped while updates come, past `--kafkaFlushTimeout` and librdkafka's `message.timeout.ms` (3 s here) - the failed batch written again, none lost; a message twice is not counted (at least once). Not paused: a paused Kafka writes a request already sent once it goes on, and the records would come without concord writing them again |
-| `e2e-ivm.sh` | the kafka sink into an IVM engine - RisingWave, Materialize, Feldera and Flink SQL, a test each - through its recipe as it is ([`doc/ivm/risingwave.sql`](ivm/risingwave.sql), [`doc/ivm/materialize.sql`](ivm/materialize.sql), [`doc/ivm/feldera.sql`](ivm/feldera.sql), [`doc/ivm/flink.sql`](ivm/flink.sql) with [`flink-postgres.sql`](ivm/flink-postgres.sql)): entities created, updated, an attribute deleted, an entity deleted, an attribute instance with a datasetId - `concord_now` equal to the broker's entities; a deletion ordered by its `deletedAt`; a gap filled whose records arrive after the newer change that closed it - on the topic the attribute's last record is older, `concord_now` still the broker's; the gap filled in `concord_gaps`; each change once in `concord_changes` and the hourly counts; a record put on the topic again - once in `concord_changes`; the numbers' count and average as the broker's |
+| `ivm_risingwave.test`, `ivm_materialize.test`, `ivm_feldera.test`, `ivm_flink.test` | the kafka sink into an IVM engine - RisingWave, Materialize, Feldera and Flink SQL, a test each, the same steps and expected output - through its recipe as it is ([`doc/ivm/risingwave.sql`](ivm/risingwave.sql), [`doc/ivm/materialize.sql`](ivm/materialize.sql), [`doc/ivm/feldera.sql`](ivm/feldera.sql), [`doc/ivm/flink.sql`](ivm/flink.sql) with [`flink-postgres.sql`](ivm/flink-postgres.sql)): entities created, updated, an attribute deleted, an entity deleted, an attribute instance with a datasetId - `concord_now` equal to the broker's entities; a deletion ordered by its `deletedAt`; a gap filled whose records arrive after the newer change that closed it - on the topic the attribute's last record is older, `concord_now` still the broker's; the gap filled in `concord_gaps`; each change once in `concord_changes` and the hourly counts; a record put on the topic again - once in `concord_changes`; the numbers' count and average as the broker's |
 | `jsonl.test` | the jsonl sink's records, member by member: an entity created with an attribute of each kind (a unit, an `observedAt`, a sub-attribute; a GeoProperty's `geometry`; a Relationship's `object`), an update, an attribute deleted, the entity deleted |
 
 corTest leaves a test out of the run where what it needs is not here, and its first line says what it found
@@ -89,7 +86,7 @@ says how it was seen to fail ([CONTRIBUTING](https://github.com/SEAMWARE/concord
 
 Every pull request builds concord (release and C17) and the image, and runs the tests against coraine's image, plain
 and with concord under valgrind. The tests run in jobs side by side: each IVM engine's test with that engine alone
-(`corTest --match e2e_ivm_<engine>`), and the others (`--skip-tags ivm`), each plain and under valgrind. A service that
+(`corTest --match ivm_<engine>`), and the others (`--skip-tags ivm`), each plain and under valgrind. A service that
 does not come up fails its job, and so does a selection without tests, as a test would otherwise be left out of the run.
 The jobs' Ubuntu packages come from a cache (keyed on the runner image and the package list), not the Ubuntu mirror,
 which is now and then slow.

@@ -1,0 +1,83 @@
+#
+# FILE            ivm_materialize.test - concord's Kafka topic into Materialize: views kept up to date incrementally
+#
+# Copyright 2026 Seamware
+# SPDX-License-Identifier: Apache-2.0
+#
+# The engine's side is test/funcTests/ivmFunctions.sh (what it needs: its header), the steps test/funcTests/ivmSteps.sh,
+# shared with the other engines' tests. corDB's directory is under /tmp, not /tmp/concordTest: in CI the broker is its
+# image's container, whose /tmp is its own.
+#
+# REQUIRE_FEATURE: kafka materialize
+#
+--NAME--
+concord's Kafka topic into an IVM engine (Materialize): views kept up to date incrementally
+
+--TAGS--
+ivm
+
+--INIT--
+engine=materialize
+source "$REPO_ROOT/test/funcTests/ivmFunctions.sh"
+ivmCleanup                      # what a killed run left
+ivmSetup || exit 1
+\rm -rf /tmp/concordTest.ivm-materialize.db
+brokerStart --database corDB --troe corDB --dbDir /tmp/concordTest.ivm-materialize.db
+concordStart ivm-materialize 18668 --sinks kafka --kafkaTopic $topic --kafkaFlushTimeout 5 --checkInterval 2
+
+--RUN--
+engine=materialize
+source "$REPO_ROOT/test/funcTests/ivmFunctions.sh"
+source "$REPO_ROOT/test/funcTests/ivmSteps.sh"
+
+--EXPECT--
+01. Entities created, updated, an attribute and an entity deleted - concord_now is the broker's entities
+=========================================================================================================
+201
+201
+201
+204
+204
+concord_now: equal
+urn:ngsi-ld:Machine:M1|line||"urn:ngsi-ld:Line:L1"
+urn:ngsi-ld:Machine:M1|location||{"coordinates": [2.1, 41.4], "type": "Point"}
+urn:ngsi-ld:Machine:M1|power|urn:ngsi-ld:Dataset:backup|8
+urn:ngsi-ld:Machine:M1|power||7
+urn:ngsi-ld:Machine:M1|temperature||21
+urn:ngsi-ld:Machine:M3|temperature||40.5
+deletions with a modifiedAt, deletions whose change time is not their deletedAt: 2 0
+
+
+02. concord stopped, changes made, started - the gap filled; concord_now by the change's time, not by arrival
+=============================================================================================================
+204
+201
+the gap closed by an update: yes
+gaps filled: 1
+concord_now: equal
+M1's temperature now is the last update's: yes
+on the topic, M1's temperatures after a newer one (arrival is not change order): [101, 102, 103]
+on the topic, M1's temperature's last record, and is its newest change the last update (a view by arrival would be wrong): 103 True
+each change of M1's temperature once (20, 21, 101-103, the updates from 200 on): yes
+the changes of the hour, each change once, the late ones too: yes
+
+
+03. A record put on the topic a second time, then an update - the record once in concord_changes
+=================================================================================================
+the record once more in the records: yes
+concord_changes, changes more (the update after it): 1
+concord_now: equal
+
+
+04. concord_numbers_now - the temperatures' count and average, as the broker's
+==============================================================================
+count and average as the broker's, the count: True 2
+
+
+--TEARDOWN--
+engine=materialize
+source "$REPO_ROOT/test/funcTests/ivmFunctions.sh"
+concordStop ivm-materialize
+brokerStop
+ivmCleanup
+\rm -rf /tmp/concordTest.ivm-materialize.db
